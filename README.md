@@ -1,10 +1,11 @@
-# Strada 32
+# Street 32
 
-Source of **Strada 32**, an original Satisfactory mod that adds a modular 32 m industrial road: two 15 m truck lanes, snapping prefabs with raised curbs and 12 flexible spline roads (three asphalts, with lamps and/or pillars that reach down to the ground).
+Source of **Street 32** (called **Strada 32** until December 2026), an original Satisfactory mod that adds a modular 32 m industrial road: two 15 m truck lanes, snapping prefabs with raised curbs and 12 flexible spline roads (three asphalts, with lamps and/or pillars that reach down to the ground).
 
 - Game: Satisfactory 1.2.5.2 (CL 523335) or later
 - Requires: Satisfactory Mod Loader (SML) 3.12.1 or later
 - Install: through Satisfactory Mod Manager / [ficsit.app](https://ficsit.app/mod/Strada32)
+- Mod reference, plugin, module and asset names stay `Strada32`, so saves and installs are not affected by the new name.
 
 ![Flexible road with lamps and pillars](images/strada32-pillars.jpg)
 
@@ -12,7 +13,7 @@ Source of **Strada 32**, an original Satisfactory mod that adds a modular 32 m i
 
 The road is four foundations wide: two 15 m lanes and 1 m shoulders with **18 cm raised curbs**.
 
-The **Strada 32** milestone is set for HUB tier 2 (100 Concrete). Once it is unlocked, open the Build Gun and pick **Strada 32** in the left column.
+The **Street 32** milestone is set for HUB tier 2 (100 Concrete). Once it is unlocked, open the Build Gun and pick **Street 32** in the left column.
 
 **Curbed Roads**: ten prefabs that snap to each other's ends. To join a piece, aim at an end and use the mouse wheel to choose the connection.
 

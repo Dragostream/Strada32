@@ -224,6 +224,13 @@ namespace
         }
         UStaticMeshComponent* Component = Furniture.Meshes[Index++];
         Component->SetRelativeTransform(Transform);
+        // L'occlusione ambientale a campo di distanza (DFAO, attiva quando l'illuminazione globale non è Lumen)
+        // moltiplica la distanza fuori dal pezzo per la sua scala più piccola (DistanceFieldScreenGridLighting.usf):
+        // sopra una colonna 2 x 2 x N la strada sembra N/2 volte più vicina e si scurisce con un quadrato di 2 m.
+        // Lo stesso vale lungo l'asse lungo della traversa e degli altri pezzi allungati, che quindi restano
+        // fuori dal campo di distanza. I componenti si riusano per pezzi diversi: si imposta ogni volta.
+        const FVector Scale = Transform.GetScale3D().GetAbs();
+        Component->SetAffectDistanceFieldLighting(Scale.GetMax() <= 2.0 * Scale.GetMin());
         if (!Component->IsRegistered())
         {
             Component->RegisterComponent();
@@ -423,6 +430,8 @@ void AStrada32Flexible::SetRoute(const FStrada32Route& NewRoute)
 
 void AStrada32Flexible::RebuildRoute()
 {
+    // Spessori 1, 2 e 4 m: un valore più alto (dati alterati) darebbe soletta da 1 m e piloni da 4 m.
+    Route.ThicknessIndex = FMath::Min<uint8>(Route.ThicknessIndex, 2);
     RoutePorts.Reset();
     if (Route.IsValid())
     {

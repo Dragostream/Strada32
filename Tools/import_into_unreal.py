@@ -211,7 +211,7 @@ def delete_removed_assets():
         folder = f"{MOUNT}/Build/{part}"
         if ASSETS.does_directory_exist(folder):
             ASSETS.delete_directory(folder)
-    unreal.log(f"Strada 32: {deleted} asset dei pezzi tolti cancellati.")
+    unreal.log(f"Street 32: {deleted} asset dei pezzi tolti cancellati.")
 
 
 def main():
@@ -228,7 +228,7 @@ def main():
     category_brush = unreal.SlateBrush(resource_object=category_icon, draw_as=unreal.SlateBrushDrawType.IMAGE,
                                        image_size=icon_size)
     category = write_blueprint(f"{MOUNT}/Build/BC_NuovaStrada", unreal.FGBuildCategory,
-                               m_display_name="Strada 32", m_menu_priority=950.0, m_category_icon=category_brush)
+                               m_display_name="Street 32", m_menu_priority=950.0, m_category_icon=category_brush)
     surfaces = {
         name: make_surface(name, roughness,
                            import_file(ART / f"T_Strada32_{name}.png", f"{MOUNT}/Textures") if name != "Paint" else None)
@@ -301,12 +301,12 @@ def main():
                              draw_as=unreal.SlateBrushDrawType.IMAGE, image_size=icon_size)
     schematic = write_blueprint(f"{MOUNT}/Progressione/Milestone_Strada32", schematic_base, road_recipes=recipes,
                                 retired_recipes=[],
-                                m_display_name="Strada 32", m_description="Unlocks modular two-lane roads with raised curbs and flexible roads.",
+                                m_display_name="Street 32", m_description="Unlocks modular two-lane roads with raised curbs and flexible roads.",
                                 m_cost=[item(cement, 100)], m_schematic_icon=brush, m_small_schematic_icon=title_icon)
     write_blueprint(f"{MOUNT}/Init_Strada32", module_base, m_schematics=[schematic])
     # Solo ora che traguardo e registrazione non li citano più si possono cancellare i pezzi tolti.
     delete_removed_assets()
-    unreal.log(f"Strada 32: {len(recipes)} moduli pronti per Alpakit.")
+    unreal.log(f"Street 32: {len(recipes)} moduli pronti per Alpakit.")
 
 
 if __name__ == "__main__":
