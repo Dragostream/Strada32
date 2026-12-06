@@ -1,6 +1,6 @@
 # Strada 32
 
-Source of **Strada 32**, an original Satisfactory mod that adds a modular 32 m industrial road: two 15 m truck lanes, snapping road pieces, raised sidewalks and flexible spline roads with street lamps or pylons.
+Source of **Strada 32**, an original Satisfactory mod that adds a modular 32 m industrial road: two 15 m truck lanes, snapping raised-sidewalk prefabs and flexible spline roads with street lamps or pylons that reach down to the ground.
 
 - Game: Satisfactory 1.2.5.2 (CL 523335) or later
 - Requires: Satisfactory Mod Loader (SML) 3.12.1 or later

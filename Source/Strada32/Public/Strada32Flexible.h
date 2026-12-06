@@ -33,6 +33,12 @@ struct FStrada32Route
     UPROPERTY(SaveGame)
     uint8 ThicknessIndex = 0;
 
+    // Piloni: quota locale del terreno sotto ogni colonna (due per pilone, lato -1 poi +1),
+    // misurata dall'ologramma al momento della posa. Vuoto nei tratti posati prima della 0.3.3,
+    // che mantengono le colonne fisse da 12 m.
+    UPROPERTY(SaveGame)
+    TArray<float> PierGround;
+
     bool IsValid() const;
     int32 GetPieceCount() const;
     FVector Position(double Alpha) const;
@@ -51,6 +57,7 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void PostLoadGame_Implementation(int32 SaveVersion, int32 GameVersion) override;
+    virtual void PostSerializedFromBlueprint(bool isBlueprintWorld = false) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Props) const override;
     virtual const TArray<FTransform>& GetPorts() const override { return RoutePorts; }
     virtual void GetClearanceData_Implementation(TArray<FFGClearanceData>& Data) const override;
@@ -89,6 +96,8 @@ private:
     UStaticMesh* GetSection(uint8 ThicknessIndex) const;
     void UpdateFurniture(AActor& TargetActor, const FStrada32Route& CurrentRoute, bool bPreview,
         FStrada32RoadFurniture& Furniture) const;
+    // Misura il terreno sotto le colonne partendo da Origin (l'ologramma o il tratto stesso, che viene escluso).
+    void MeasurePierGround(const AActor& Origin, FStrada32Route& CurrentRoute) const;
 
     UPROPERTY(SaveGame, ReplicatedUsing=RebuildRoute)
     FStrada32Route Route;
@@ -135,6 +144,7 @@ protected:
 private:
     void UpdateRoute(const FVector& End, double WorldYaw);
     void UpdatePreview();
+    void RefreshStartPreview();
     const AStrada32Flexible* GetFlexibleDefaults() const;
 
     UPROPERTY(Transient)
@@ -149,4 +159,5 @@ private:
     bool bStartLocked = false;
     bool bValidStart = false;
     double FreeStartYaw = 0.0;
+    FTransform LastPreviewTransform;
 };

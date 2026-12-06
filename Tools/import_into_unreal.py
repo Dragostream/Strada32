@@ -164,13 +164,36 @@ FLEXIBLE_DETAILS = {
     "FlessibileAsfaltoGranulare": "Asfalto grigio scuro con grana più marcata, per distinguere a vista il manto stradale.",
     "FlessibileAsfaltoChiaro": "Asfalto grigio chiaro, riconoscibile accanto alle varianti scure.",
     "FlessibileLampioni": "Dispone lampioni da 9,5 m a coppie sui bordi, a intervalli regolari fino a circa 32 m. Si accendono di notte.",
-    "FlessibilePiloni": "Dispone supporti sotto il tratto a intervalli regolari fino a circa 40 m. Le colonne sono alte 12 m.",
-    "FlessibileSegnaletica": "Versione precedente con frecce e simboli per camion e pedoni, conservata per i salvataggi esistenti.",
+    "FlessibilePiloni": "Dispone supporti sotto il tratto a intervalli regolari fino a circa 40 m. Le colonne scendono fino al terreno, con un plinto alla base, per un massimo di 300 m.",
 }
+
+# Dalla 0.3.3 la mod contiene solo i pezzi nuovi: i 10 prefabbricati con marciapiedi rialzati e le
+# 5 varianti flessibili. Gli 11 pezzi originali (Roads.json, compresa la Flessibile originale) e la
+# variante con segnaletica sono stati tolti; i loro asset vengono cancellati dal progetto.
+REMOVED_PARTS = ["Dritto16", "Dritto32", "Curva45S", "Curva45D", "Curva90S", "Curva90D",
+                 "RampaSu", "RampaGiu", "IncrocioT", "IncrocioX", "Flessibile", "FlessibileSegnaletica"]
+REMOVED_SECTIONS = ["FlessibileSegni1", "FlessibileSegni2", "FlessibileSegni4"]
+
+
+def delete_removed_assets():
+    paths = [f"{MOUNT}/Build/SC_PezziStradali", f"{MOUNT}/Build/SC_Strada32"]
+    for part in REMOVED_PARTS:
+        paths += [f"{MOUNT}/Build/{part}/{kind}_{part}" for kind in ("Build", "Desc", "Recipe")]
+    for part in REMOVED_PARTS + REMOVED_SECTIONS:
+        paths += [f"{MOUNT}/Meshes/SM_Strada32_{part}", f"{MOUNT}/Icons/I_Strada32_{part}"]
+    deleted = 0
+    for path in paths:
+        if ASSETS.does_asset_exist(path):
+            required(ASSETS.delete_asset(path), f"Cancellazione fallita: {path}")
+            deleted += 1
+    for part in REMOVED_PARTS:
+        folder = f"{MOUNT}/Build/{part}"
+        if ASSETS.does_directory_exist(folder):
+            ASSETS.delete_directory(folder)
+    unreal.log(f"Strada 32: {deleted} asset dei pezzi tolti cancellati.")
 
 
 def main():
-    rows = json.loads((ART / "Roads.json").read_text(encoding="utf-8"))
     variants = json.loads((ART / "Varianti.json").read_text(encoding="utf-8"))
     segment_base, descriptor_base, recipe_base, schematic_base, module_base = (
         native(f"Strada32{name}") for name in ("Segment", "Descriptor", "Recipe", "Schematic", "WorldModule")
@@ -185,15 +208,13 @@ def main():
                                        image_size=icon_size)
     category = write_blueprint(f"{MOUNT}/Build/BC_NuovaStrada", unreal.FGBuildCategory,
                                m_display_name="Nuova strada", m_menu_priority=950.0, m_category_icon=category_brush)
-    parts = write_blueprint(f"{MOUNT}/Build/SC_PezziStradali", unreal.FGBuildSubCategory,
-                            m_display_name="Pezzi stradali", m_menu_priority=0.0)
     surfaces = {
         name: make_surface(name, roughness,
                            import_file(ART / f"T_Strada32_{name}.png", f"{MOUNT}/Textures") if name != "Paint" else None)
         for name, roughness in (("Asphalt", 0.89), ("Shoulder", 0.78), ("Paint", 0.71))
     }
     raised_group = write_blueprint(f"{MOUNT}/Build/SC_Marciapiedi", unreal.FGBuildSubCategory,
-                                   m_display_name="Marciapiedi rialzati", m_menu_priority=20.0)
+                                   m_display_name="Marciapiedi rialzati", m_menu_priority=0.0)
     flexible_group = write_blueprint(f"{MOUNT}/Build/SC_VariantiFlessibili", unreal.FGBuildSubCategory,
                                      m_display_name="Varianti flessibili", m_menu_priority=10.0)
     asphalt_types = {
@@ -201,45 +222,30 @@ def main():
         for name, roughness in (("Fine", 0.86), ("Granulare", 0.93), ("Chiaro", 0.84))
     }
 
-    def add_piece(part, label, cost, base, group, icon, description, retired=False, **geometry):
+    def add_piece(part, label, cost, base, group, icon, description, **geometry):
         location = f"{MOUNT}/Build/{part}"
         segment = write_blueprint(f"{location}/Build_{part}", base, **geometry,
                                   m_display_name=label, m_description=description)
         descriptor = write_blueprint(f"{location}/Desc_{part}", descriptor_base, m_buildable_class=segment,
                                      m_category=category, m_sub_categories=[group], m_small_icon=icon,
                                      m_persistent_big_icon=icon)
-        (retired_recipes if retired else recipes).append(write_blueprint(f"{location}/Recipe_{part}", recipe_base,
+        recipes.append(write_blueprint(f"{location}/Recipe_{part}", recipe_base,
                                        m_product=[item(descriptor, 1)], m_ingredients=[item(cement, cost)],
                                        m_produced_in=[build_gun]))
 
     recipes = []
-    retired_recipes = []
     title_icon = None
-    for row in rows:
-        part = row["id"]
-        mesh = import_mesh(row, surfaces)
-        icon = import_file(ART / f"I_Strada32_{part}.png", f"{MOUNT}/Icons")
-        if part == "Dritto32":
-            title_icon = icon
-        if part == "Flessibile":
-            base = flexible_base
-            geometry = dict(spline_section=mesh)
-            description = ("Strada a due corsie per rettilinei e curve in salita o in discesa, fino a 500 m per posa. "
-                           "Agganciala a una strada esistente, orienta l’uscita con la rotella e conferma con il secondo clic.")
-        else:
-            base = segment_base
-            description = FIXED_DESCRIPTIONS[part]
-            geometry = dict(road_mesh=mesh, ports=[port(spec) for spec in row["ports"]],
-                            deck_clearance=[clearance(spec) for spec in row["clearance"]])
-        add_piece(part, row["label"], row["cost"], base, parts, icon, description, **geometry)
-
     raised_surfaces = dict(surfaces, Asphalt=asphalt_types["Fine"])
     section_meshes = {}
     section_icons = {}
     for row in variants:
         part = row["id"]
+        if part in REMOVED_SECTIONS:
+            continue
         mesh = import_mesh(row, raised_surfaces)
         icon = import_file(ART / f"I_Strada32_{part}.png", f"{MOUNT}/Icons")
+        if part == "Dritto32Rialzato":
+            title_icon = icon
         if not row["label"]:
             section_meshes[part] = mesh
             section_icons[part] = icon
@@ -263,13 +269,11 @@ def main():
         ("FlessibileAsfaltoChiaro", "Strada flessibile asfalto chiaro", "Chiaro", "Rialzata", False, False, 8),
         ("FlessibileLampioni", "Strada flessibile lampioni", "Fine", "Rialzata", True, False, 12),
         ("FlessibilePiloni", "Strada flessibile piloni", "Fine", "Rialzata", False, True, 16),
-        ("FlessibileSegnaletica", "Strada flessibile segnaletica", "Fine", "Segni", False, False, 8),
     ):
         prefix = f"Flessibile{section}"
         description = (FLEXIBLE_DETAILS[part] + " Posa da una superficie o da un raccordo, fino a 500 m. "
                        "Spessore selezionabile da 1, 2 o 4 m e marciapiedi da 18 cm.")
         add_piece(part, label, cost, flexible_base, flexible_group, section_icons[f"{prefix}1"], description,
-                  retired=part == "FlessibileSegnaletica",
                   m_hologram_class=variant_hologram, spline_section=section_meshes[f"{prefix}1"],
                   thickness_modes=modes, thickness_sections=[section_meshes[f"{prefix}{n}"] for n in (1, 2, 4)],
                   asphalt_override=asphalt_types[style], furniture_mesh=furniture_mesh if lamps or piers else None,
@@ -279,10 +283,12 @@ def main():
     brush = unreal.SlateBrush(resource_object=required(title_icon, "Icona HUB assente"),
                              draw_as=unreal.SlateBrushDrawType.IMAGE, image_size=icon_size)
     schematic = write_blueprint(f"{MOUNT}/Progressione/Milestone_Strada32", schematic_base, road_recipes=recipes,
-                                retired_recipes=retired_recipes,
+                                retired_recipes=[],
                                 m_display_name="Strada 32", m_description="Sblocca le strade modulari a due corsie.",
                                 m_cost=[item(cement, 100)], m_schematic_icon=brush, m_small_schematic_icon=title_icon)
     write_blueprint(f"{MOUNT}/Init_Strada32", module_base, m_schematics=[schematic])
+    # Solo ora che traguardo e registrazione non li citano più si possono cancellare i pezzi tolti.
+    delete_removed_assets()
     unreal.log(f"Strada 32: {len(recipes)} moduli pronti per Alpakit.")
 
 
