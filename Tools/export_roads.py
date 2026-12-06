@@ -20,17 +20,17 @@ FOUNDATION = 8.0
 ASPHALT, SHOULDER, PAINT = range(3)
 
 PARTS = (
-    ("Dritto16", "Rettilineo da 16 m", 16, 0, 0, "", 8),
-    ("Dritto32", "Rettilineo da 32 m", 32, 0, 0, "", 16),
-    ("Curva45S", "Curva a sinistra da 45°", 0, -45, 0, "", 20),
-    ("Curva45D", "Curva a destra da 45°", 0, 45, 0, "", 20),
-    ("Curva90S", "Curva a sinistra da 90°", 0, -90, 0, "", 36),
-    ("Curva90D", "Curva a destra da 90°", 0, 90, 0, "", 36),
-    ("RampaSu", "Rampa in salita da 4 m", 32, 0, 4, "", 20),
-    ("RampaGiu", "Rampa in discesa da 4 m", 32, 0, -4, "", 20),
-    ("IncrocioT", "Incrocio a T", 0, 0, 0, "T", 25),
-    ("IncrocioX", "Incrocio a quattro vie", 0, 0, 0, "X", 30),
-    ("Flessibile", "Strada flessibile", 16, 0, 0, "", 8),
+    ("Dritto16", "Straight 16 m", 16, 0, 0, "", 8),
+    ("Dritto32", "Straight 32 m", 32, 0, 0, "", 16),
+    ("Curva45S", "Curve 45° Left", 0, -45, 0, "", 20),
+    ("Curva45D", "Curve 45° Right", 0, 45, 0, "", 20),
+    ("Curva90S", "Curve 90° Left", 0, -90, 0, "", 36),
+    ("Curva90D", "Curve 90° Right", 0, 90, 0, "", 36),
+    ("RampaSu", "Ramp Up 4 m", 32, 0, 4, "", 20),
+    ("RampaGiu", "Ramp Down 4 m", 32, 0, -4, "", 20),
+    ("IncrocioT", "T Junction", 0, 0, 0, "T", 25),
+    ("IncrocioX", "Crossroads", 0, 0, 0, "X", 30),
+    ("Flessibile", "Flexible Road", 16, 0, 0, "", 8),
 )
 
 COLORS = ((0.046, 0.052, 0.056, 1), (0.25, 0.26, 0.25, 1), (0.68, 0.66, 0.59, 1))
@@ -408,7 +408,7 @@ def main():
     variants = []
     for name, label, length, turn, rise, junction, cost in PARTS[:-1]:
         deck, ports, clearance = make_junction(junction) if junction else make_run(length, turn, rise)
-        variants.append((f"{name}Rialzato", f"{label} con marciapiedi", cost, deck, ports, clearance))
+        variants.append((f"{name}Rialzato", label, cost, deck, ports, clearance))
     for marked in (False, True):
         for thickness in (1, 2, 4):
             name = f"Flessibile{'Segni' if marked else 'Rialzata'}{thickness}"

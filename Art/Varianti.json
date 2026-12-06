@@ -1,7 +1,7 @@
 [
   {
     "id": "Dritto16Rialzato",
-    "label": "Rettilineo da 16 m con marciapiedi",
+    "label": "Straight 16 m",
     "cost": 8,
     "ports": [
       {
@@ -78,7 +78,7 @@
   },
   {
     "id": "Dritto32Rialzato",
-    "label": "Rettilineo da 32 m con marciapiedi",
+    "label": "Straight 32 m",
     "cost": 16,
     "ports": [
       {
@@ -194,7 +194,7 @@
   },
   {
     "id": "Curva45SRialzato",
-    "label": "Curva a sinistra da 45° con marciapiedi",
+    "label": "Curve 45° Left",
     "cost": 20,
     "ports": [
       {
@@ -323,7 +323,7 @@
   },
   {
     "id": "Curva45DRialzato",
-    "label": "Curva a destra da 45° con marciapiedi",
+    "label": "Curve 45° Right",
     "cost": 20,
     "ports": [
       {
@@ -452,7 +452,7 @@
   },
   {
     "id": "Curva90SRialzato",
-    "label": "Curva a sinistra da 90° con marciapiedi",
+    "label": "Curve 90° Left",
     "cost": 36,
     "ports": [
       {
@@ -659,7 +659,7 @@
   },
   {
     "id": "Curva90DRialzato",
-    "label": "Curva a destra da 90° con marciapiedi",
+    "label": "Curve 90° Right",
     "cost": 36,
     "ports": [
       {
@@ -866,7 +866,7 @@
   },
   {
     "id": "RampaSuRialzato",
-    "label": "Rampa in salita da 4 m con marciapiedi",
+    "label": "Ramp Up 4 m",
     "cost": 20,
     "ports": [
       {
@@ -982,7 +982,7 @@
   },
   {
     "id": "RampaGiuRialzato",
-    "label": "Rampa in discesa da 4 m con marciapiedi",
+    "label": "Ramp Down 4 m",
     "cost": 20,
     "ports": [
       {
@@ -1098,7 +1098,7 @@
   },
   {
     "id": "IncrocioTRialzato",
-    "label": "Incrocio a T con marciapiedi",
+    "label": "T Junction",
     "cost": 25,
     "ports": [
       {
@@ -1183,7 +1183,7 @@
   },
   {
     "id": "IncrocioXRialzato",
-    "label": "Incrocio a quattro vie con marciapiedi",
+    "label": "Crossroads",
     "cost": 30,
     "ports": [
       {

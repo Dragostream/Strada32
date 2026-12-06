@@ -5,6 +5,8 @@
 #include "Buildables/FGBuildableFoundation.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/Volume.h"
 #include "TimerManager.h"
 #include "FGConstructDisqualifier.h"
@@ -16,8 +18,10 @@ namespace
     constexpr double DeckWidth = 3200.0;
     constexpr double SectionLength = 1600.0;
     constexpr double MinimumLength = 800.0;
-    constexpr double MaximumLength = 50000.0;
-    constexpr double MaximumGrade = 0.20;
+    constexpr double MaximumLength = 100000.0;   // 1 km tra le estremità (fino alla 0.3.3: 500 m)
+    constexpr double MaximumGrade = 0.40;          // nel punto più ripido (fino alla 0.3.3: 20%)
+    constexpr double MaximumRaise = 30000.0;       // partenza e arrivo sollevabili fino a 300 m
+    constexpr double RaiseStep = 100.0;            // altezza a passi di 1 m
     constexpr double MinimumRadius = 2400.0;
     constexpr double SnapRange = 1800.0;
 
@@ -28,9 +32,9 @@ namespace
     constexpr double PierMinimumColumn = 100.0;    // sotto 1 m di colonna visibile la colonna non si mette
     constexpr double PierFootSink = 50.0;          // la colonna entra nel terreno
     constexpr double PierTraceLift = 100.0;        // la misura parte 1 m sopra il piano stradale
-    constexpr double PierMaximumDrop = 30000.0;    // oltre 300 m senza terreno: colonna fissa come prima
+    constexpr double PierMaximumDrop = 60000.0;    // oltre 600 m senza terreno: colonna fissa (fino alla 0.3.3: 300 m)
     constexpr float PierNoGround = -1.0e7f;        // nessun terreno trovato sotto la colonna
-    constexpr int32 PierMaximumValues = 64;        // 500 m / 40 m = 13 piloni, 26 valori
+    constexpr int32 PierMaximumValues = 64;        // 1 km / 40 m = 25 piloni, 50 valori
     constexpr double PierBuriedCheck = 5000.0;     // terreno entro 50 m sopra la colonna: colonna sepolta
     constexpr double PierPlinthHalfWidth = 150.0;  // plinto: scala 3 su un cubo da 1 m
     constexpr double PierPlinthMaximumStep = 300.0;
@@ -65,6 +69,7 @@ namespace
     {
         FVector Center;
         FRotator Rotation;
+        double Pitch = 0.0;   // inclinazione della strada in quel punto (per la traversa dei piloni)
         FVector Right;
     };
 
@@ -72,7 +77,7 @@ namespace
     TArray<FFurnitureFrame> FurnitureFrames(const FStrada32Route& Route, double Spacing)
     {
         TArray<FFurnitureFrame> Frames;
-        constexpr int32 Samples = 128;
+        constexpr int32 Samples = 256;  // un campione ogni 4 m circa su 1 km
         double Distances[Samples + 1] = {};
         FVector Previous = FVector::ZeroVector;
         for (int32 Index = 1; Index <= Samples; ++Index)
@@ -95,7 +100,9 @@ namespace
             const double Alpha = (Upper - 1 + Fraction) / Samples;
             FFurnitureFrame& Frame = Frames.AddDefaulted_GetRef();
             Frame.Center = Route.Position(Alpha);
-            Frame.Rotation = FRotator(0, Route.Tangent(Alpha).Rotation().Yaw, 0);
+            const FRotator Direction = Route.Tangent(Alpha).Rotation();
+            Frame.Rotation = FRotator(0, Direction.Yaw, 0);
+            Frame.Pitch = Direction.Pitch;
             Frame.Right = Frame.Rotation.RotateVector(FVector::RightVector);
         }
         return Frames;
@@ -315,10 +322,22 @@ void FStrada32Route::MakeClearance(TArray<FFGClearanceData>& Data) const
         const FVector Start = Position(double(Index) / Count);
         const FVector Finish = Position(double(Index + 1) / Count);
         const FVector Delta = Finish - Start;
-        const FVector Extent(FMath::Max(5.0, Delta.Size() * 0.5 - 12.0), DeckWidth * 0.5 - 15.0, 15.0);
+        const double HalfWidth = DeckWidth * 0.5 - 15.0;
+        FVector Center = (Start + Finish) * 0.5;
+        double Pull = 0.0;
+        if (Index == 0 || Index == Count - 1)
+        {
+            // I box seguono la corda: in curva la prima e l'ultima corda girano rispetto al raccordo e gli
+            // angoli sporgerebbero oltre l'estremità, dentro l'ingombro della strada vicina. Si arretra solo la
+            // faccia verso il raccordo; quella verso il box successivo resta dov'era.
+            const FVector Port = Tangent(Index == 0 ? 0.0 : 1.0).GetSafeNormal2D();
+            Pull = HalfWidth * FMath::Abs(FVector::CrossProduct(Delta.GetSafeNormal2D(), Port).Z);
+            Center += Delta.GetSafeNormal() * (Index == 0 ? Pull * 0.5 : -Pull * 0.5);
+        }
+        const FVector Extent(FMath::Max(5.0, Delta.Size() * 0.5 - 12.0 - Pull * 0.5), HalfWidth, 15.0);
         FFGClearanceData& Box = Data.AddDefaulted_GetRef();
         Box.ClearanceBox = FBox(-Extent, Extent);
-        Box.RelativeTransform = FTransform(Delta.Rotation(), (Start + Finish) * 0.5 + FVector(0, 0, 18));
+        Box.RelativeTransform = FTransform(Delta.Rotation(), Center + FVector(0, 0, 18));
     }
 }
 
@@ -433,19 +452,19 @@ void AStrada32Flexible::UpdateFurniture(AActor& TargetActor, const FStrada32Rout
     int32 LightIndex = 0;
     if (FurnitureMesh && (bHasLamps || bHasPiers) && CurrentRoute.IsValid())
     {
-        const TArray<FFurnitureFrame> Frames = FurnitureFrames(CurrentRoute, bHasLamps ? LampSpacing : PierSpacing);
-        for (int32 Index = 0; Index < Frames.Num(); ++Index)
+        // Lampioni e piloni hanno passi diversi: ognuno ha i suoi punti lungo il tratto. Gli indici dei
+        // piloni restano quelli di MeasurePierGround (stesso passo), anche quando ci sono i lampioni.
+        if (bHasLamps)
         {
-            const FVector& Center = Frames[Index].Center;
-            const FRotator& Rotation = Frames[Index].Rotation;
-            const FVector& Right = Frames[Index].Right;
-            const auto Place = [&](const FVector& Position, const FVector& Scale)
+            for (const FFurnitureFrame& Frame : FurnitureFrames(CurrentRoute, LampSpacing))
             {
-                AddFurnitureMesh(TargetActor, FurnitureMesh, FurnitureMaterial, bPreview, Objects, MeshIndex,
-                    FTransform(Rotation, Position, Scale));
-            };
-            if (bHasLamps)
-            {
+                const FVector& Center = Frame.Center;
+                const FVector& Right = Frame.Right;
+                const auto Place = [&](const FVector& Position, const FVector& Scale)
+                {
+                    AddFurnitureMesh(TargetActor, FurnitureMesh, FurnitureMaterial, bPreview, Objects, MeshIndex,
+                        FTransform(Frame.Rotation, Position, Scale));
+                };
                 for (const double Side : {-1.0, 1.0})
                 {
                     const FVector Foot = Center + Right * (Side * 1550.0);
@@ -460,8 +479,19 @@ void AStrada32Flexible::UpdateFurniture(AActor& TargetActor, const FStrada32Rout
                     }
                 }
             }
-            else
+        }
+        if (bHasPiers)
+        {
+            const TArray<FFurnitureFrame> Frames = FurnitureFrames(CurrentRoute, PierSpacing);
+            for (int32 Index = 0; Index < Frames.Num(); ++Index)
             {
+                const FVector& Center = Frames[Index].Center;
+                const FVector& Right = Frames[Index].Right;
+                const auto Place = [&](const FVector& Position, const FVector& Scale)
+                {
+                    AddFurnitureMesh(TargetActor, FurnitureMesh, FurnitureMaterial, bPreview, Objects, MeshIndex,
+                        FTransform(Frames[Index].Rotation, Position, Scale));
+                };
                 const FVector Cap(Center.X, Center.Y, PierCapZ(CurrentRoute, Center));
                 const double CapBottom = Cap.Z - PierCapHalfHeight;
                 // Per ogni lato: niente colonna, colonna fissa da 12 m (tratti precedenti alla 0.3.3
@@ -491,7 +521,9 @@ void AStrada32Flexible::UpdateFurniture(AActor& TargetActor, const FStrada32Rout
                 {
                     continue; // il tratto poggia sul terreno: il pilone non serve
                 }
-                Place(Cap, FVector(2.6, 18.0, 1.4));
+                // La traversa segue la pendenza: con il 40% una traversa orizzontale si staccherebbe dalla soletta.
+                AddFurnitureMesh(TargetActor, FurnitureMesh, FurnitureMaterial, bPreview, Objects, MeshIndex,
+                    FTransform(FRotator(Frames[Index].Pitch, Frames[Index].Rotation.Yaw, 0), Cap, FVector(2.6, 18.0, 1.4)));
                 for (int32 SideIndex = 0; SideIndex < 2; ++SideIndex)
                 {
                     const double Side = SideIndex == 0 ? -1.0 : 1.0;
@@ -637,6 +669,10 @@ AStrada32FlexibleHologram::AStrada32FlexibleHologram()
 
 bool AStrada32FlexibleHologram::IsValidHitResult(const FHitResult& Hit) const
 {
+    if (bRaisingStart || bRaisingEnd)
+    {
+        return true; // mentre si alza un'estremità conta solo la direzione dello sguardo, anche verso il cielo
+    }
     const AStrada32Flexible* Defaults = GetFlexibleDefaults();
     const bool bFreeStart = Defaults && !Defaults->ThicknessSections.IsEmpty() && Hit.ImpactNormal.Z >= 0.7;
     return (Hit.bBlockingHit && (bStartLocked || bFreeStart || Cast<AStrada32Segment>(Hit.GetActor())))
@@ -645,7 +681,12 @@ bool AStrada32FlexibleHologram::IsValidHitResult(const FHitResult& Hit) const
 
 void AStrada32FlexibleHologram::OnInvalidHitResult()
 {
+    if (bRaisingStart || bRaisingEnd)
+    {
+        return;
+    }
     bValidStart = false;
+    bHasEndGround = false;
     Route.End = FVector::ZeroVector;
     UpdatePreview();
     Super::OnInvalidHitResult();
@@ -653,6 +694,10 @@ void AStrada32FlexibleHologram::OnInvalidHitResult()
 
 bool AStrada32FlexibleHologram::TrySnapToActor(const FHitResult& Hit)
 {
+    if (bRaisingStart || bRaisingEnd)
+    {
+        return false;
+    }
     FTransform Port;
     if (!FindPort(Hit, Port))
     {
@@ -676,6 +721,11 @@ bool AStrada32FlexibleHologram::TrySnapToActor(const FHitResult& Hit)
 
 void AStrada32FlexibleHologram::SetHologramLocationAndRotation(const FHitResult& Hit)
 {
+    if (bRaisingStart || bRaisingEnd)
+    {
+        UpdateRaise(Hit);
+        return;
+    }
     if (!bStartLocked)
     {
         const AStrada32Flexible* Defaults = GetFlexibleDefaults();
@@ -686,6 +736,7 @@ void AStrada32FlexibleHologram::SetHologramLocationAndRotation(const FHitResult&
             const FVector Aim = Hit.TraceEnd - Hit.TraceStart;
             const double BaseYaw = Foundation ? Foundation->GetActorRotation().Yaw
                 : FMath::GridSnap(Aim.Rotation().Yaw, 15.0);
+            RaiseBaseYaw = BaseYaw;
             const double Yaw = FMath::UnwindDegrees(BaseYaw + FreeStartYaw);
             SetActorLocationAndRotation(Hit.ImpactPoint + FVector(0, 0, 2), FRotator(0, Yaw, 0));
             UpdateRoute(GetActorLocation() + GetActorForwardVector() * SectionLength, Yaw);
@@ -698,10 +749,110 @@ void AStrada32FlexibleHologram::SetHologramLocationAndRotation(const FHitResult&
         }
         return;
     }
-    const FVector End = Hit.ImpactPoint + FVector(0, 0, 2.0);
+    // Passo 3: il punto mirato sul terreno si potrà alzare al passo 4. Se da lì la strada sarebbe troppo
+    // ripida, l'anteprima la mostra alla quota raggiungibile più vicina a quella della partenza, così il
+    // clic per passare al passo 4 non viene rifiutato.
+    EndGround = Hit.ImpactPoint + FVector(0, 0, 2.0);
+    bHasEndGround = true;
+    AimEnd(ReachableEnd(EndGround));
+}
+
+double AStrada32FlexibleHologram::ExitYawFor(const FVector& End) const
+{
+    // L'uscita è simmetrica all'ingresso rispetto alla direzione partenza-arrivo, più la rotazione della rotella.
     const double Heading = (End - GetActorLocation()).Rotation().Yaw;
     const double StartYaw = GetActorRotation().Yaw;
-    UpdateRoute(End, StartYaw + 2.0 * FMath::FindDeltaAngleDegrees(StartYaw, Heading) + ExitYawOffset);
+    return StartYaw + 2.0 * FMath::FindDeltaAngleDegrees(StartYaw, Heading) + ExitYawOffset;
+}
+
+bool AStrada32FlexibleHologram::IsRouteValidTo(const FVector& End) const
+{
+    FStrada32Route Test = Route;
+    Test.End = GetActorTransform().InverseTransformPosition(End);
+    Test.EndYaw = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, ExitYawFor(End));
+    return Test.IsValid();
+}
+
+FVector AStrada32FlexibleHologram::ReachableEnd(const FVector& Ground) const
+{
+    if (IsRouteValidTo(Ground))
+    {
+        return Ground;
+    }
+    const FVector Level(Ground.X, Ground.Y, FMath::Clamp(GetActorLocation().Z, Ground.Z, Ground.Z + MaximumRaise));
+    return IsRouteValidTo(Level) ? Level : Ground;
+}
+
+void AStrada32FlexibleHologram::AimEnd(const FVector& End)
+{
+    UpdateRoute(End, ExitYawFor(End));
+}
+
+bool AStrada32FlexibleHologram::GetPlayerView(FVector& Origin, FRotator& Rotation) const
+{
+    if (const APawn* Pawn = GetConstructionInstigator())
+    {
+        if (const AController* Controller = Pawn->GetController())
+        {
+            Controller->GetPlayerViewPoint(Origin, Rotation);
+            return true;
+        }
+    }
+    return false;
+}
+
+double AStrada32FlexibleHologram::RaiseHeightFromView(const FHitResult& Hit, const FVector& RaiseAnchor) const
+{
+    // Come l'altezza dei piloni dei nastri: il punto della verticale sopra il punto cliccato che lo sguardo
+    // sfiora di più. Si usa la vista del giocatore, così funziona anche mirando al cielo.
+    FVector Origin = Hit.TraceStart;
+    FVector Direction = Hit.TraceEnd - Hit.TraceStart;
+    FRotator ViewRotation;
+    if (GetPlayerView(Origin, ViewRotation))
+    {
+        Direction = ViewRotation.Vector();
+    }
+    const FVector Flat(Direction.X, Direction.Y, 0.0);
+    const FVector ToAnchor(RaiseAnchor.X - Origin.X, RaiseAnchor.Y - Origin.Y, 0.0);
+    const double FlatSquared = Flat.SizeSquared();
+    const double Along = FlatSquared > UE_KINDA_SMALL_NUMBER ? FVector::DotProduct(ToAnchor, Flat) / FlatSquared : -1.0;
+    if (Along <= 0.0 || !FMath::IsFinite(Along))
+    {
+        return RaiseHeight; // si guarda dall'altra parte o in verticale: l'altezza resta quella di prima
+    }
+    const double Height = Origin.Z + Direction.Z * Along - RaiseAnchor.Z;
+    return FMath::Clamp(FMath::GridSnap(Height, RaiseStep), 0.0, MaximumRaise);
+}
+
+void AStrada32FlexibleHologram::UpdateRaise(const FHitResult& Hit)
+{
+    const FVector& Anchor = bRaisingStart ? StartGround : EndGround;
+    if (bRaiseFrozen)
+    {
+        FVector Origin;
+        FRotator View;
+        if (!bRaisingStart || !GetPlayerView(Origin, View) || !View.Equals(RaiseFrozenView, 0.5)
+            || FVector::DistSquared(Origin, RaiseFrozenOrigin) > FMath::Square(50.0))
+        {
+            bRaiseFrozen = false;
+        }
+    }
+    if (!bRaiseFrozen)
+    {
+        RaiseHeight = RaiseHeightFromView(Hit, Anchor);
+    }
+    const FVector Point = Anchor + FVector(0.0, 0.0, RaiseHeight);
+    if (bRaisingStart)
+    {
+        const double Yaw = FMath::UnwindDegrees(RaiseBaseYaw + FreeStartYaw);
+        SetActorLocationAndRotation(Point, FRotator(0, Yaw, 0));
+        UpdateRoute(Point + GetActorForwardVector() * SectionLength, Yaw);
+        RefreshStartPreview();
+    }
+    else
+    {
+        AimEnd(Point);
+    }
 }
 
 float AStrada32FlexibleHologram::GetBuildGunRangeOverride_Implementation() const
@@ -727,26 +878,128 @@ bool AStrada32FlexibleHologram::DoMultiStepPlacement(bool IsRelease)
     {
         return false;
     }
+    bRaiseFrozen = false;
+    // Quattro clic: partenza, altezza della partenza, arrivo, altezza dell'arrivo. Sulle estremità delle
+    // strade la quota è già data e il passo dell'altezza si salta.
+    if (bRaisingEnd || (bStartLocked && mSnappedBuilding))
+    {
+        bPlacementDone = Route.IsValid();
+        return bPlacementDone;
+    }
     if (bStartLocked)
     {
-        return Route.IsValid();
+        if (!bHasEndGround || Route.End.Size2D() < MinimumLength)
+        {
+            return false;
+        }
+        bRaisingEnd = true;
+        RaiseHeight = 0.0;
+        return false;
     }
-    bStartLocked = bValidStart;
+    if (bRaisingStart)
+    {
+        bRaisingStart = false;
+        bStartLocked = true;
+        bHasEndGround = false;
+        return false;
+    }
+    if (!bValidStart)
+    {
+        return false;
+    }
+    bStartWasFree = !mSnappedBuilding;
+    if (!bStartWasFree)
+    {
+        bStartLocked = true;
+        bHasEndGround = false;
+        return false;
+    }
+    bRaisingStart = true;
+    StartGround = GetActorLocation();
+    RaiseHeight = 0.0;
     return false;
+}
+
+void AStrada32FlexibleHologram::ResetPlacement()
+{
+    bRaiseFrozen = false;
+    bPlacementDone = false;
+    bRaisingStart = false;
+    bRaisingEnd = false;
+    bStartLocked = false;
+    bValidStart = false;
+    bHasEndGround = false;
+    RaiseHeight = 0.0;
+    ExitYawOffset = 0.0;
+    Route.End = FVector::ZeroVector;
+    UpdatePreview();
 }
 
 bool AStrada32FlexibleHologram::HandleReset()
 {
-    if (!bStartLocked)
+    // Dopo la costruzione si riparte da capo; altrimenti si annulla un passo alla volta.
+    if (bPlacementDone)
     {
-        return Super::HandleReset();
+        ResetPlacement();
+        return true;
     }
-    bStartLocked = false;
-    bValidStart = false;
-    ExitYawOffset = 0.0;
-    Route.End = FVector::ZeroVector;
-    UpdatePreview();
-    return true;
+    if (bRaisingEnd)
+    {
+        bRaisingEnd = false;
+        RaiseHeight = 0.0;
+        return true;
+    }
+    if (bStartLocked && bStartWasFree)
+    {
+        // Dal passo 3 si torna all'altezza della partenza, che resta quella scelta finché non si muove la mira.
+        bStartLocked = false;
+        bRaisingStart = true;
+        bValidStart = true; // la partenza era valida quando è stata cliccata e non è cambiata
+        mSnappedBuilding = nullptr; // un'eventuale estremità agganciata al passo 3 non vale più
+        bHasEndGround = false;
+        ExitYawOffset = 0.0;
+        RaiseHeight = GetActorLocation().Z - StartGround.Z;
+        bRaiseFrozen = GetPlayerView(RaiseFrozenOrigin, RaiseFrozenView);
+        UpdateRoute(GetActorLocation() + GetActorForwardVector() * SectionLength, GetActorRotation().Yaw);
+        return true;
+    }
+    if (bStartLocked || bRaisingStart)
+    {
+        ResetPlacement();
+        return true;
+    }
+    return Super::HandleReset();
+}
+
+bool AStrada32FlexibleHologram::IsChanged() const
+{
+    return bRaisingStart || bStartLocked || Super::IsChanged();
+}
+
+void AStrada32FlexibleHologram::SetupPendingConstructionHologram(AFGHologram* FromHologram)
+{
+    Super::SetupPendingConstructionHologram(FromHologram);
+    // Copia sul client in attesa che il server costruisca: riceve il tratto dal messaggio di costruzione ma
+    // la pistola non la muove, quindi pezzi e arredi si creano qui. Le quote dei piloni sono già nel tratto.
+    const AStrada32FlexibleHologram* Source = Cast<AStrada32FlexibleHologram>(FromHologram);
+    if (!Route.IsValid() && Source && Source->Route.IsValid())
+    {
+        Route = Source->Route;
+    }
+    bStartLocked = true;
+    bPlacementDone = true;
+    LastPreviewTransform = GetActorTransform();
+    RouteClearance.Reset();
+    if (Route.IsValid())
+    {
+        Route.MakeClearance(RouteClearance);
+    }
+    if (const AStrada32Flexible* Defaults = GetFlexibleDefaults())
+    {
+        UpdatePieces(*this, Defaults->GetSection(Route.ThicknessIndex), Defaults->AsphaltOverride, Route, true, Pieces);
+        Defaults->UpdateFurniture(*this, Route, true, Furniture);
+    }
+    SetMaterialState(GetHologramMaterialState());
 }
 
 void AStrada32FlexibleHologram::SerializeConstructMessage(FArchive& Archive, FNetConstructionID Id)
@@ -768,6 +1021,7 @@ void AStrada32FlexibleHologram::SerializeConstructMessage(FArchive& Archive, FNe
     if (Archive.IsLoading())
     {
         bStartLocked = true;
+        bPlacementDone = true; // copia sul server o in attesa di conferma: la posa è finita, l'ingombro va controllato
         RouteClearance.Reset();
         if (Route.IsValid())
         {
@@ -846,8 +1100,9 @@ TSubclassOf<UFGHologramBuildModeDescriptor> AStrada32FlexibleHologram::SampleBui
 
 void AStrada32FlexibleHologram::GetClearanceData(TArray<const FFGClearanceData*>& Data) const
 {
-    // At the first click only the attachment point is chosen.
-    if (bStartLocked)
+    // Al passo 3 la quota dell'arrivo non è ancora decisa: l'ingombro si controlla al passo 4, oppure subito
+    // se l'arrivo è agganciato a un'estremità di strada (lì il clic costruisce).
+    if (bRaisingEnd || bPlacementDone || (bStartLocked && mSnappedBuilding))
     {
         for (const FFGClearanceData& Box : RouteClearance)
         {

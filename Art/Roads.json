@@ -1,7 +1,7 @@
 [
   {
     "id": "Dritto16",
-    "label": "Rettilineo da 16 m",
+    "label": "Straight 16 m",
     "cost": 8,
     "ports": [
       {
@@ -78,7 +78,7 @@
   },
   {
     "id": "Dritto32",
-    "label": "Rettilineo da 32 m",
+    "label": "Straight 32 m",
     "cost": 16,
     "ports": [
       {
@@ -194,7 +194,7 @@
   },
   {
     "id": "Curva45S",
-    "label": "Curva a sinistra da 45°",
+    "label": "Curve 45° Left",
     "cost": 20,
     "ports": [
       {
@@ -323,7 +323,7 @@
   },
   {
     "id": "Curva45D",
-    "label": "Curva a destra da 45°",
+    "label": "Curve 45° Right",
     "cost": 20,
     "ports": [
       {
@@ -452,7 +452,7 @@
   },
   {
     "id": "Curva90S",
-    "label": "Curva a sinistra da 90°",
+    "label": "Curve 90° Left",
     "cost": 36,
     "ports": [
       {
@@ -659,7 +659,7 @@
   },
   {
     "id": "Curva90D",
-    "label": "Curva a destra da 90°",
+    "label": "Curve 90° Right",
     "cost": 36,
     "ports": [
       {
@@ -866,7 +866,7 @@
   },
   {
     "id": "RampaSu",
-    "label": "Rampa in salita da 4 m",
+    "label": "Ramp Up 4 m",
     "cost": 20,
     "ports": [
       {
@@ -982,7 +982,7 @@
   },
   {
     "id": "RampaGiu",
-    "label": "Rampa in discesa da 4 m",
+    "label": "Ramp Down 4 m",
     "cost": 20,
     "ports": [
       {
@@ -1098,7 +1098,7 @@
   },
   {
     "id": "IncrocioT",
-    "label": "Incrocio a T",
+    "label": "T Junction",
     "cost": 25,
     "ports": [
       {
@@ -1183,7 +1183,7 @@
   },
   {
     "id": "IncrocioX",
-    "label": "Incrocio a quattro vie",
+    "label": "Crossroads",
     "cost": 30,
     "ports": [
       {
@@ -1289,7 +1289,7 @@
   },
   {
     "id": "Flessibile",
-    "label": "Strada flessibile",
+    "label": "Flexible Road",
     "cost": 8,
     "ports": [
       {

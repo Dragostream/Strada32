@@ -51,12 +51,13 @@ def write_blueprint(path, parent, **values):
     return cls
 
 
-def import_file(filename, folder, options=None):
+def import_file(filename, folder, options=None, refresh=False):
+    """Importa un file; se l'asset esiste lo riusa, oppure lo sovrascrive con refresh=True."""
     path = f"{folder}/{filename.stem}"
-    if ASSETS.does_asset_exist(path):
+    if ASSETS.does_asset_exist(path) and not refresh:
         return required(ASSETS.load_asset(path), f"Risorsa non caricata: {path}")
     task = unreal.AssetImportTask()
-    set_props(task, filename=str(filename), destination_path=folder,
+    set_props(task, filename=str(filename), destination_path=folder, replace_existing=True,
               destination_name=filename.stem, automated=True, save=True)
     if options:
         set_props(task, factory=unreal.FbxFactory(), options=options)
@@ -146,29 +147,49 @@ def clearance(spec):
     return shape
 
 
+# Tutti i testi visibili in gioco sono in inglese dalla 0.4.0.
 FIXED_DESCRIPTIONS = {
-    "Dritto16": "Rettifilo a due corsie lungo 16 m e largo 32 m. Utile per raccordi brevi o per chiudere uno spazio di due fondazioni.",
-    "Dritto32": "Rettifilo a due corsie da 32 × 32 m. Usalo per prolungare un viale a moduli di quattro fondazioni.",
-    "Curva45S": "Svolta di 45° a sinistra a due corsie, con raggio di 48 m al centro. Collega un rettilineo a un percorso diagonale.",
-    "Curva45D": "Svolta di 45° a destra a due corsie, con raggio di 48 m al centro. Collega un rettilineo a un percorso diagonale.",
-    "Curva90S": "Svolta di 90° a sinistra a due corsie, con raggio di 48 m al centro. Collega due tratti perpendicolari.",
-    "Curva90D": "Svolta di 90° a destra a due corsie, con raggio di 48 m al centro. Collega due tratti perpendicolari.",
-    "RampaSu": "Sale di 4 m in 32 m di percorso. Le due estremità sono orizzontali per raccordarsi alla strada ai due livelli.",
-    "RampaGiu": "Scende di 4 m in 32 m di percorso. Le due estremità sono orizzontali per raccordarsi alla strada ai due livelli.",
-    "IncrocioT": "Incrocio a tre uscite. Collega un ramo perpendicolare al centro del tratto principale e scegli l’attacco con la rotella.",
-    "IncrocioX": "Incrocio a quattro uscite. Collega due strade perpendicolari, con la possibilità di proseguire in entrambe le direzioni.",
+    "Dritto16": "Two-lane straight, 16 m long and 32 m wide. Handy for short links or to fill a two-foundation gap.",
+    "Dritto32": "Two-lane straight, 32 × 32 m. Use it to extend a road in four-foundation modules.",
+    "Curva45S": "Two-lane 45° left turn with a 48 m centre radius. Joins a straight to a diagonal route.",
+    "Curva45D": "Two-lane 45° right turn with a 48 m centre radius. Joins a straight to a diagonal route.",
+    "Curva90S": "Two-lane 90° left turn with a 48 m centre radius. Joins two perpendicular roads.",
+    "Curva90D": "Two-lane 90° right turn with a 48 m centre radius. Joins two perpendicular roads.",
+    "RampaSu": "Climbs 4 m over 32 m. Both ends are level, so it joins the road on both floors.",
+    "RampaGiu": "Descends 4 m over 32 m. Both ends are level, so it joins the road on both floors.",
+    "IncrocioT": "Three-way junction. Joins a side road to the middle of the main road; pick the end with the mouse wheel.",
+    "IncrocioX": "Four-way junction. Joins two perpendicular roads, with through traffic in both directions.",
 }
 
-FLEXIBLE_DETAILS = {
-    "FlessibileAsfaltoFine": "Asfalto scuro a grana fine, con una superficie visivamente uniforme.",
-    "FlessibileAsfaltoGranulare": "Asfalto grigio scuro con grana più marcata, per distinguere a vista il manto stradale.",
-    "FlessibileAsfaltoChiaro": "Asfalto grigio chiaro, riconoscibile accanto alle varianti scure.",
-    "FlessibileLampioni": "Dispone lampioni da 9,5 m a coppie sui bordi, a intervalli regolari fino a circa 32 m. Si accendono di notte.",
-    "FlessibilePiloni": "Dispone supporti sotto il tratto a intervalli regolari fino a circa 40 m. Le colonne scendono fino al terreno, con un plinto alla base, per un massimo di 300 m.",
+ASPHALT_DETAILS = {
+    "Fine": "Dark, fine-grained asphalt with an even surface.",
+    "Granulare": "Dark grey asphalt with a coarser grain.",
+    "Chiaro": "Light grey asphalt that stands out next to the dark ones.",
 }
+LAMP_DETAILS = "9.5 m lamp posts in pairs on both curbs, every 32 m or less. They light up at night."
+PIER_DETAILS = ("Pillars under the road every 40 m or less. The columns reach down to the ground, "
+                "up to 600 m, and stand on a plinth.")
+
+# 12 varianti flessibili: tre asfalti per quattro allestimenti. I nomi degli asset restano quelli delle
+# versioni precedenti dove esistevano (i pezzi già posati nei salvataggi restano validi).
+# Asset, nome in gioco (al massimo due righe nel menu), asfalto, lampioni, piloni, costo in calcestruzzo.
+FLEXIBLE_VARIANTS = (
+    ("FlessibileAsfaltoFine", "Fine Road", "Fine", False, False, 8),
+    ("FlessibileLampioni", "Fine Road + Lamps", "Fine", True, False, 12),
+    ("FlessibilePiloni", "Fine Road + Pillars", "Fine", False, True, 16),
+    ("FlessibileFineLampioniPiloni", "Fine Lamps + Pillars", "Fine", True, True, 20),
+    ("FlessibileAsfaltoGranulare", "Coarse Road", "Granulare", False, False, 8),
+    ("FlessibileGranulareLampioni", "Coarse Road + Lamps", "Granulare", True, False, 12),
+    ("FlessibileGranularePiloni", "Coarse Road + Pillars", "Granulare", False, True, 16),
+    ("FlessibileGranulareLampioniPiloni", "Coarse Lamps + Pillars", "Granulare", True, True, 20),
+    ("FlessibileAsfaltoChiaro", "Light Road", "Chiaro", False, False, 8),
+    ("FlessibileChiaroLampioni", "Light Road + Lamps", "Chiaro", True, False, 12),
+    ("FlessibileChiaroPiloni", "Light Road + Pillars", "Chiaro", False, True, 16),
+    ("FlessibileChiaroLampioniPiloni", "Light Lamps + Pillars", "Chiaro", True, True, 20),
+)
 
 # Dalla 0.3.3 la mod contiene solo i pezzi nuovi: i 10 prefabbricati con marciapiedi rialzati e le
-# 5 varianti flessibili. Gli 11 pezzi originali (Roads.json, compresa la Flessibile originale) e la
+# varianti flessibili (12 dalla 0.4.0). Gli 11 pezzi originali (Roads.json, compresa la Flessibile originale) e la
 # variante con segnaletica sono stati tolti; i loro asset vengono cancellati dal progetto.
 REMOVED_PARTS = ["Dritto16", "Dritto32", "Curva45S", "Curva45D", "Curva90S", "Curva90D",
                  "RampaSu", "RampaGiu", "IncrocioT", "IncrocioX", "Flessibile", "FlessibileSegnaletica"]
@@ -207,16 +228,16 @@ def main():
     category_brush = unreal.SlateBrush(resource_object=category_icon, draw_as=unreal.SlateBrushDrawType.IMAGE,
                                        image_size=icon_size)
     category = write_blueprint(f"{MOUNT}/Build/BC_NuovaStrada", unreal.FGBuildCategory,
-                               m_display_name="Nuova strada", m_menu_priority=950.0, m_category_icon=category_brush)
+                               m_display_name="Strada 32", m_menu_priority=950.0, m_category_icon=category_brush)
     surfaces = {
         name: make_surface(name, roughness,
                            import_file(ART / f"T_Strada32_{name}.png", f"{MOUNT}/Textures") if name != "Paint" else None)
         for name, roughness in (("Asphalt", 0.89), ("Shoulder", 0.78), ("Paint", 0.71))
     }
     raised_group = write_blueprint(f"{MOUNT}/Build/SC_Marciapiedi", unreal.FGBuildSubCategory,
-                                   m_display_name="Marciapiedi rialzati", m_menu_priority=0.0)
+                                   m_display_name="Curbed Roads", m_menu_priority=0.0)
     flexible_group = write_blueprint(f"{MOUNT}/Build/SC_VariantiFlessibili", unreal.FGBuildSubCategory,
-                                     m_display_name="Varianti flessibili", m_menu_priority=10.0)
+                                     m_display_name="Flexible Roads", m_menu_priority=10.0)
     asphalt_types = {
         name: make_surface(name, roughness, import_file(ART / f"T_Strada32_{name}.png", f"{MOUNT}/Textures"))
         for name, roughness in (("Fine", 0.86), ("Granulare", 0.93), ("Chiaro", 0.84))
@@ -228,7 +249,7 @@ def main():
                                   m_display_name=label, m_description=description)
         descriptor = write_blueprint(f"{location}/Desc_{part}", descriptor_base, m_buildable_class=segment,
                                      m_category=category, m_sub_categories=[group], m_small_icon=icon,
-                                     m_persistent_big_icon=icon)
+                                     m_persistent_big_icon=icon, m_menu_priority=float(len(recipes)))
         recipes.append(write_blueprint(f"{location}/Recipe_{part}", recipe_base,
                                        m_product=[item(descriptor, 1)], m_ingredients=[item(cement, cost)],
                                        m_produced_in=[build_gun]))
@@ -237,7 +258,6 @@ def main():
     title_icon = None
     raised_surfaces = dict(surfaces, Asphalt=asphalt_types["Fine"])
     section_meshes = {}
-    section_icons = {}
     for row in variants:
         part = row["id"]
         if part in REMOVED_SECTIONS:
@@ -248,32 +268,29 @@ def main():
             title_icon = icon
         if not row["label"]:
             section_meshes[part] = mesh
-            section_icons[part] = icon
             continue
-        description = FIXED_DESCRIPTIONS[part.removesuffix("Rialzato")] + " Marciapiedi rialzati di 18 cm."
+        description = FIXED_DESCRIPTIONS[part.removesuffix("Rialzato")] + " Raised 18 cm curbs."
         add_piece(part, row["label"], row["cost"], segment_base, raised_group, icon, description,
                   road_mesh=mesh, ports=[port(spec) for spec in row["ports"]],
                   deck_clearance=[clearance(spec) for spec in row["clearance"]])
 
     modes = [
         write_blueprint(f"{MOUNT}/Build/BM_Spessore{depth}", unreal.FGHologramBuildModeDescriptor,
-                        m_display_name=f"Spessore {depth} m")
+                        m_display_name=f"Thickness {depth} m")
         for depth in (1, 2, 4)
     ]
     variant_hologram = write_blueprint(f"{MOUNT}/Build/Holo_VariantiFlessibili", native("Strada32FlexibleHologram"),
                                        m_default_build_mode=modes[0])
     furniture_mesh = required(ASSETS.load_asset("/Engine/BasicShapes/Cube"), "Mesh arredi assente")
-    for part, label, style, section, lamps, piers, cost in (
-        ("FlessibileAsfaltoFine", "Strada flessibile asfalto fine", "Fine", "Rialzata", False, False, 8),
-        ("FlessibileAsfaltoGranulare", "Strada flessibile asfalto granulare", "Granulare", "Rialzata", False, False, 8),
-        ("FlessibileAsfaltoChiaro", "Strada flessibile asfalto chiaro", "Chiaro", "Rialzata", False, False, 8),
-        ("FlessibileLampioni", "Strada flessibile lampioni", "Fine", "Rialzata", True, False, 12),
-        ("FlessibilePiloni", "Strada flessibile piloni", "Fine", "Rialzata", False, True, 16),
-    ):
-        prefix = f"Flessibile{section}"
-        description = (FLEXIBLE_DETAILS[part] + " Posa da una superficie o da un raccordo, fino a 500 m. "
-                       "Spessore selezionabile da 1, 2 o 4 m e marciapiedi da 18 cm.")
-        add_piece(part, label, cost, flexible_base, flexible_group, section_icons[f"{prefix}1"], description,
+    for part, label, style, lamps, piers, cost in FLEXIBLE_VARIANTS:
+        prefix = "FlessibileRialzata"
+        details = [ASPHALT_DETAILS[style]] + [LAMP_DETAILS] * lamps + [PIER_DETAILS] * piers
+        description = " ".join(details + ["Click the ground, a foundation or a road end, then raise the start with your aim (up to 300 m) and click; "
+                                          "do the same for the end. Up to 1 km long, grades up to 40 %. "
+                                          "Deck thickness 1, 2 or 4 m, with 18 cm curbs."])
+        # Ogni variante ha la sua icona (Tools/make_icons.py); si reimporta sempre per seguire il PNG.
+        icon = import_file(ART / f"I_Strada32_{part}.png", f"{MOUNT}/Icons", refresh=True)
+        add_piece(part, label, cost, flexible_base, flexible_group, icon, description,
                   m_hologram_class=variant_hologram, spline_section=section_meshes[f"{prefix}1"],
                   thickness_modes=modes, thickness_sections=[section_meshes[f"{prefix}{n}"] for n in (1, 2, 4)],
                   asphalt_override=asphalt_types[style], furniture_mesh=furniture_mesh if lamps or piers else None,
@@ -284,7 +301,7 @@ def main():
                              draw_as=unreal.SlateBrushDrawType.IMAGE, image_size=icon_size)
     schematic = write_blueprint(f"{MOUNT}/Progressione/Milestone_Strada32", schematic_base, road_recipes=recipes,
                                 retired_recipes=[],
-                                m_display_name="Strada 32", m_description="Sblocca le strade modulari a due corsie.",
+                                m_display_name="Strada 32", m_description="Unlocks modular two-lane roads with raised curbs and flexible roads.",
                                 m_cost=[item(cement, 100)], m_schematic_icon=brush, m_small_schematic_icon=title_icon)
     write_blueprint(f"{MOUNT}/Init_Strada32", module_base, m_schematics=[schematic])
     # Solo ora che traguardo e registrazione non li citano più si possono cancellare i pezzi tolti.

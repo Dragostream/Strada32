@@ -1,11 +1,11 @@
 {
   "FileVersion": 3,
   "Version": 0,
-  "VersionName": "0.3.3",
-  "SemVersion": "0.3.3",
+  "VersionName": "0.4.0",
+  "SemVersion": "0.4.0",
   "GameVersion": ">=523335",
   "FriendlyName": "Strada 32",
-  "Description": "Strada industriale modulare a due corsie, larga quattro fondazioni.",
+  "Description": "Modular two-lane industrial road, four foundations wide, with raised curbs and flexible roads with lamps and pillars.",
   "Category": "Modding",
   "CanContainContent": true,
   "Modules": [

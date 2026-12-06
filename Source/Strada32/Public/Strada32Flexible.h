@@ -127,6 +127,8 @@ public:
     virtual void ScrollRotate(int32 Delta, int32 Step) override;
     virtual bool DoMultiStepPlacement(bool IsRelease) override;
     virtual bool HandleReset() override;
+    virtual bool IsChanged() const override;
+    virtual void SetupPendingConstructionHologram(AFGHologram* FromHologram) override;
     virtual bool CanNudgeHologram() const override { return false; }
     virtual float GetBuildGunRangeOverride_Implementation() const override;
     virtual void SerializeConstructMessage(FArchive& Archive, FNetConstructionID Id) override;
@@ -143,6 +145,14 @@ protected:
 
 private:
     void UpdateRoute(const FVector& End, double WorldYaw);
+    void AimEnd(const FVector& End);
+    double ExitYawFor(const FVector& End) const;
+    bool IsRouteValidTo(const FVector& End) const;
+    FVector ReachableEnd(const FVector& Ground) const;
+    bool GetPlayerView(FVector& Origin, FRotator& Rotation) const;
+    double RaiseHeightFromView(const FHitResult& Hit, const FVector& RaiseAnchor) const;
+    void UpdateRaise(const FHitResult& Hit);
+    void ResetPlacement();
     void UpdatePreview();
     void RefreshStartPreview();
     const AStrada32Flexible* GetFlexibleDefaults() const;
@@ -160,4 +170,21 @@ private:
     bool bValidStart = false;
     double FreeStartYaw = 0.0;
     FTransform LastPreviewTransform;
+
+    // Passi con l'altezza: punti cliccati sul terreno, altezza sopra il punto del passo in corso (0-300 m)
+    // e orientamento di base della partenza.
+    bool bRaisingStart = false;
+    bool bRaisingEnd = false;
+    bool bStartWasFree = false;
+    bool bHasEndGround = false;
+    bool bPlacementDone = false;
+    FVector StartGround = FVector::ZeroVector;
+    FVector EndGround = FVector::ZeroVector;
+    double RaiseHeight = 0.0;
+    double RaiseBaseYaw = 0.0;
+
+    // Tornando dal passo 3 al 2 l'altezza scelta resta ferma finché il giocatore non muove la vista.
+    bool bRaiseFrozen = false;
+    FVector RaiseFrozenOrigin = FVector::ZeroVector;
+    FRotator RaiseFrozenView = FRotator::ZeroRotator;
 };
