@@ -28,7 +28,8 @@ namespace
     constexpr double MinimumRadius = 2400.0;
     constexpr double SnapRange = 1800.0;
 
-    constexpr double LampSpacing = 3200.0;
+    constexpr double LampSpacing = 3200.0;         // vecchi lampioni a cubi, a coppie
+    constexpr double GameLampSpacing = 5000.0;     // lampioni del gioco: su ogni lato uno ogni 50 m o meno (0.5.0: 32 m)
     constexpr double LampCurbOffset = 1550.0;     // palo al centro del cordolo da 1 m (15-16 m dall'asse)
     constexpr double CurbHeight = 18.0;
     constexpr double PierSpacing = 4000.0;
@@ -580,13 +581,13 @@ void AStrada32Flexible::UpdateFurniture(AActor& TargetActor, const FStrada32Rout
         // piloni restano quelli di MeasurePierGround (stesso passo), anche quando ci sono i lampioni.
         if (bHasLamps && LampMesh)
         {
-            // Lampioni del gioco (dalla 0.5.0), alternati sui due cordoli: ogni lato ne ha uno ogni 32 m o meno,
-            // sfalsato rispetto all'altro. I lampioni sono in numero pari, quindi ogni tratto comincia a destra e
+            // Lampioni del gioco (dalla 0.5.0), alternati sui due cordoli: ogni lato ne ha uno ogni 50 m o meno
+            // (dalla 0.5.1; 32 m nella 0.5.0, troppo fitti per l'utente), sfalsato rispetto all'altro. I lampioni sono in numero pari, quindi ogni tratto comincia a destra e
             // finisce a sinistra: l'alternanza continua nei tratti concatenati (in qualunque verso) e il supporto
             // che sporge 2 m dietro il palo non entra nei lampioni di una strada affiancata, in entrambi i versi.
             const AStrada32Flexible* BuiltRoad = bPreview ? nullptr : Cast<AStrada32Flexible>(&TargetActor);
             const bool bLampsOn = BuiltRoad && BuiltRoad->bLightsOn;
-            const TArray<FFurnitureFrame> Lamps = FurnitureFrames(CurrentRoute, LampSpacing * 0.5, true);
+            const TArray<FFurnitureFrame> Lamps = FurnitureFrames(CurrentRoute, GameLampSpacing * 0.5, true);
             for (int32 Index = 0; Index < Lamps.Num(); ++Index)
             {
                 const FFurnitureFrame& Frame = Lamps[Index];

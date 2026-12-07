@@ -166,7 +166,7 @@ ASPHALT_DETAILS = {
     "Granulare": "Dark grey asphalt with a coarser grain.",
     "Chiaro": "Light grey asphalt that stands out next to the dark ones.",
 }
-LAMP_DETAILS = ("The game's own street lights on the curbs, alternating sides: one every 32 m on each side, "
+LAMP_DETAILS = ("The game's own street lights on the curbs, alternating sides: one every 50 m or less on each side, "
                 "with the arm over the lane. They light up at night.")
 PIER_DETAILS = ("Pillars under the road every 40 m or less. The columns reach down to the ground, "
                 "up to 600 m, and stand on a plinth.")
