@@ -166,7 +166,8 @@ ASPHALT_DETAILS = {
     "Granulare": "Dark grey asphalt with a coarser grain.",
     "Chiaro": "Light grey asphalt that stands out next to the dark ones.",
 }
-LAMP_DETAILS = "9.5 m lamp posts in pairs on both curbs, every 32 m or less. They light up at night."
+LAMP_DETAILS = ("The game's own street lights on the curbs, alternating sides: one every 32 m on each side, "
+                "with the arm over the lane. They light up at night.")
 PIER_DETAILS = ("Pillars under the road every 40 m or less. The columns reach down to the ground, "
                 "up to 600 m, and stand on a plinth.")
 
@@ -282,6 +283,9 @@ def main():
     variant_hologram = write_blueprint(f"{MOUNT}/Build/Holo_VariantiFlessibili", native("Strada32FlexibleHologram"),
                                        m_default_build_mode=modes[0])
     furniture_mesh = required(ASSETS.load_asset("/Engine/BasicShapes/Cube"), "Mesh arredi assente")
+    # Lampione del gioco: nel progetto starter è un segnaposto, in partita è il vero Street Light.
+    lamp_mesh = required(ASSETS.load_asset("/Game/FactoryGame/Buildable/Factory/StreetLight/Mesh/StreetLight_static"),
+                         "Lampione del gioco assente")
     for part, label, style, lamps, piers, cost in FLEXIBLE_VARIANTS:
         prefix = "FlessibileRialzata"
         details = [ASPHALT_DETAILS[style]] + [LAMP_DETAILS] * lamps + [PIER_DETAILS] * piers
@@ -295,6 +299,7 @@ def main():
                   thickness_modes=modes, thickness_sections=[section_meshes[f"{prefix}{n}"] for n in (1, 2, 4)],
                   asphalt_override=asphalt_types[style], furniture_mesh=furniture_mesh if lamps or piers else None,
                   furniture_material=surfaces["Shoulder"] if lamps or piers else None,
+                  lamp_mesh=lamp_mesh if lamps else None,
                   has_lamps=lamps, has_piers=piers)
 
     brush = unreal.SlateBrush(resource_object=required(title_icon, "Icona HUB assente"),

@@ -87,8 +87,15 @@ private:
     UPROPERTY(EditDefaultsOnly, Category="Strada 32")
     TObjectPtr<UMaterialInterface> FurnitureMaterial;
 
+    // Lampione del gioco (StreetLight_static) per le varianti con lampioni; senza, i vecchi lampioni a cubi.
+    UPROPERTY(EditDefaultsOnly, Category="Strada 32")
+    TObjectPtr<UStaticMesh> LampMesh;
+
     UPROPERTY(EditDefaultsOnly, Category="Strada 32")
     bool bHasLamps = false;
+
+    // Notte: luci accese e lampade dei lampioni del gioco illuminate (non salvato, segue l'ora del giorno).
+    bool bLightsOn = false;
 
     UPROPERTY(EditDefaultsOnly, Category="Strada 32")
     bool bHasPiers = false;
