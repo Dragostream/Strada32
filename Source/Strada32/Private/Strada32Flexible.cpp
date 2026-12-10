@@ -116,6 +116,29 @@ namespace
         return Frames;
     }
 
+    // Dalla 0.5.3: i pezzi della strada finita e gli arredi hanno un nome fisso (uguale su server e client) e sono
+    // indirizzabili in rete, come fa il gioco in FGSplineMeshGenerationLibrary (SplineCollision_%i + SetNetAddressable).
+    // Chi cammina sulla strada ha come base un pezzo Movable: CharacterMovement manda al server la posizione relativa
+    // al pezzo e il riferimento al pezzo. Con i nomi automatici il riferimento arrivava nullo (log: "SupportsObject ...
+    // NOT Supported", "could not resolve the new relative movement base") e il giocatore a piedi veniva riportato
+    // indietro o spinto di lato. Gli ologrammi restano senza nome: non si replicano e nessuno ci cammina sopra.
+    FName BuiltComponentName(bool bPreview, const TCHAR* Prefix, int32 Index)
+    {
+        return bPreview ? FName(NAME_None) : FName(*FString::Printf(TEXT("%s_%d"), Prefix, Index));
+    }
+
+    // Prima di distruggere un componente con nome fisso si libera il nome, altrimenti un nuovo NewObject con lo stesso
+    // nome troverebbe l'oggetto in distruzione.
+    void DestroyNamedComponent(UActorComponent* Component)
+    {
+        if (!Component)
+        {
+            return;
+        }
+        Component->Rename(nullptr, nullptr, REN_DontCreateRedirectors | REN_NonTransactional | REN_DoNotDirty);
+        Component->DestroyComponent();
+    }
+
     double PierCapZ(const FStrada32Route& Route, const FVector& Center)
     {
         const double DeckDepth = 100.0 * (1 << FMath::Min<int32>(Route.ThicknessIndex, 2));
@@ -168,14 +191,19 @@ namespace
         const int32 Count = Mesh && Route.IsValid() ? Route.GetPieceCount() : 0;
         while (Pieces.Num() > Count)
         {
-            Pieces.Pop()->DestroyComponent();
+            DestroyNamedComponent(Pieces.Pop());
         }
 
         for (int32 Index = 0; Index < Count; ++Index)
         {
             if (Index == Pieces.Num())
             {
-                USplineMeshComponent* Piece = NewObject<USplineMeshComponent>(&Owner);
+                USplineMeshComponent* Piece = NewObject<USplineMeshComponent>(&Owner,
+                    BuiltComponentName(bPreview, TEXT("Strada32Piece"), Index));
+                if (!bPreview)
+                {
+                    Piece->SetNetAddressable();
+                }
                 Owner.AddInstanceComponent(Piece);
                 Piece->SetupAttachment(Owner.GetRootComponent());
                 Piece->SetMobility(EComponentMobility::Movable);
@@ -216,7 +244,12 @@ namespace
     {
         if (Index == Furniture.Meshes.Num())
         {
-            UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(&Owner);
+            UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(&Owner,
+                BuiltComponentName(bPreview, TEXT("Strada32Furniture"), Index));
+            if (!bPreview)
+            {
+                Component->SetNetAddressable();
+            }
             Owner.AddInstanceComponent(Component);
             Component->SetupAttachment(Owner.GetRootComponent());
             Component->SetMobility(EComponentMobility::Movable);
@@ -693,7 +726,7 @@ void AStrada32Flexible::UpdateFurniture(AActor& TargetActor, const FStrada32Rout
     }
     while (Objects.Meshes.Num() > MeshIndex)
     {
-        Objects.Meshes.Pop()->DestroyComponent();
+        DestroyNamedComponent(Objects.Meshes.Pop());
     }
     while (Objects.Lights.Num() > LightIndex)
     {
